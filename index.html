@@ -14,7 +14,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: 800 17px/1.25 "Town", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab }
   canvas:active { cursor: grabbing }
-  #hud { position: fixed; inset: 0; pointer-events: none; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) }
+  #hud { position: fixed; inset: 0; z-index: 1; pointer-events: none; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) }
   button { font: inherit; color: var(--ink); background: var(--cream); border: 2.5px solid var(--ink); border-radius: 999px; padding: 11px 18px; min-height: 46px; pointer-events: auto; cursor: pointer }
   button:hover { background: #fff } button:active { transform: translateY(1px) } button:focus-visible { outline: 4px solid var(--red); outline-offset: 2px }
   [hidden] { display: none !important }
@@ -28,23 +28,37 @@
   #again { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)) }
   #stick { position: absolute; left: max(26px, env(safe-area-inset-left)); bottom: max(30px, env(safe-area-inset-bottom)); width: 124px; height: 124px; border-radius: 50%; border: 2.5px solid var(--ink); background: rgb(255 244 220 / .55); pointer-events: auto; touch-action: none }
   #nub { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--red); border: 2.5px solid var(--ink) }
-  #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: var(--paper); transition: opacity .6s; text-align: center; padding: 24px }
+  #wait { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; place-content: safe center; justify-items: center; gap: 14px; background: var(--paper); transition: opacity .6s; text-align: center; padding: 24px; overflow: auto }
   #wait.off { opacity: 0; pointer-events: none }
   #wait b { font-size: clamp(34px, 8vw, 64px); letter-spacing: -.02em } #bar { width: min(60vw, 420px); height: 5px } #bar i { display: block; height: 100%; width: 0; background: var(--ink); border-radius: 9px }
   #speed { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); background: rgb(58 38 32 / .8); color: var(--cream); border-radius: 999px; padding: 8px 16px; white-space: nowrap; font-size: 15px }
+  #wait img { width: min(100vw - 48px, 860px); max-height: 56vh; object-fit: contain } #wait.long b { display: none } #wait:not(.long) img { display: none }
+  #oops p { margin: 0 0 14px } #oops button { background: var(--red); color: #fff } #oops a { display: inline-block; margin: 5px; color: var(--ink); background: var(--cream); border: 2.5px solid var(--ink); border-radius: 999px; padding: 9px 16px; text-decoration: none } #oops a:focus-visible { outline: 4px solid var(--red); outline-offset: 2px }
+  @media (max-height: 420px) { #wait { padding: 10px; gap: 8px } #wait img { max-height: 46vh } #oops p { margin: 0 0 4px } }
+  @media (max-width: 500px) { #again:has(~ #xr > #vr:not([hidden])) { left: auto; right: max(14px, env(safe-area-inset-right)); top: auto; bottom: max(30px, env(safe-area-inset-bottom)) } }          /* a narrow phone that offers VR: the top row is full */
   @media (pointer: coarse) { #say { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 62px) } #speed { top: calc(max(14px, env(safe-area-inset-top)) + 132px) } }          /* on a phone the words stand at the top: people come to you at the bottom, and so does your thumb */
   @media (prefers-reduced-motion: reduce) { #say, #wait { transition: none } }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="A paper town. Left and right arrow keys walk along the street."></canvas>
-<div id="hud">
+<div id="hud" inert>
   <button id="again" hidden>Flat again</button>
   <div id="xr"><button id="vr" hidden>Enter VR</button><button id="ar" hidden>On my table</button><button id="ear" hidden aria-pressed="true" aria-label="Sound">♪</button></div>
   <div id="say" role="status" aria-live="polite"></div>
   <div id="stick" hidden><div id="nub"></div></div>
 </div>
-<div id="wait"><b>That Way</b><div id="bar"><i></i></div><div id="oops" hidden></div></div>
-<script type="module" src="./main.js"></script>
+<div id="wait"><b>That Way</b><img alt="The paper town, flat on the left and round on the right"><div id="bar"><i></i></div>
+  <div id="oops" role="alert" hidden><p></p><button id="retry">Try again</button><a href="https://youtu.be/5Kl-74Au728">Watch the film</a><a href="./town_fine.glb" download>The town as a 3D file</a><a href="./people_fine.glb" download>The people</a></div>
+</div>
+<script>
+  /* While the town is on its way. After six seconds there is a picture of it. What cannot come says so, with the film and the files; a program file that is missing is asked for once more first. */
+  const long = () => { const w = document.getElementById('wait'); if (w.classList.contains('long')) return; const i = w.querySelector('img'); i.onerror = () => w.classList.remove('long'); i.src = './town.jpg'; w.classList.add('long') }, late = [setTimeout(long, 6000), setTimeout(() => window.__town || oops('The town is slow to come.'), 40000)];
+  function oops(text, retry = true) { long(); late.forEach(clearTimeout); const o = document.getElementById('oops'); o.firstChild.textContent = text; document.getElementById('retry').hidden = !retry; document.getElementById('bar').hidden = true; document.getElementById('wait').classList.remove('off'); document.getElementById('hud').inert = true; o.hidden = false }
+  function here() { late.forEach(clearTimeout); document.getElementById('wait').classList.add('off'); document.getElementById('oops').hidden = true; document.getElementById('hud').inert = false; if (history.state?.again) history.replaceState(null, '') }
+  function gone() { if (history.state?.again) return oops('The town did not arrive.'); history.replaceState({ again: 1 }, ''); setTimeout(() => location.reload(), 700) }
+  document.getElementById('retry').onclick = () => { history.replaceState(null, ''); location.reload() };
+</script>
+<script type="module" src="./main.js" onerror="gone()"></script>
 </body>
 </html>

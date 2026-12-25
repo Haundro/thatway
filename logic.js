@@ -86,6 +86,7 @@ export function turned(k, x, pitch) {
 }
 /** Nobody holds it any more: it swings back to you, slowly at first, and is still again within a second. k: how far it is turned; v: how fast it turns. (A spring that never swings over, solved exactly: the same at every number of pictures a second.) */
 export const letGo = (k, v, dt, w = 9) => { const b = v + w * k, e = Math.exp(-w * dt), to = (k + b * dt) * e, speed = (b - w * (k + b * dt)) * e; return Math.abs(to) < 0.0015 && Math.abs(speed) < 0.05 ? { k: 0, v: 0 } : { k: to, v: speed } };
+export const drag = (slow, gap) => slow + (Math.min(100, gap) - slow) * 0.03;          // how long a picture takes, evened out; over 24 ms the page draws coarser. One long gap is another tab or a sleeping phone, not a slow device
 /** The meter (?speed): pictures a second, from the last gaps between two pictures in milliseconds. now: the usual gap; low: the longest. */
 export const speed = gaps => { if (!gaps.length) return { now: 0, low: 0 }; const s = [...gaps].sort((a, b) => a - b); return { now: 1000 / s[s.length >> 1], low: 1000 / s.at(-1) } };
 

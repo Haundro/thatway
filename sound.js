@@ -3,8 +3,8 @@ import * as H from './hear.js';
 const LAP = [H.fadeIn(129), H.fadeOut(129)];
 /** Reads the five files. A page may not open real audio before somebody presses something, so one that only counts unpacks them. */
 export async function load(dir = './sound/') {
-  const off = new OfflineAudioContext(2, 1, 48000), get = f => fetch(dir + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r }), buf = f => get(f + '.mp3').then(r => r.arrayBuffer()).then(b => off.decodeAudioData(b));
-  const [flat, round, air, bits, where] = await Promise.all([buf('flat'), buf('round'), buf('air'), buf('bits'), get('bits.json').then(r => r.json())]); return { flat, round, air, bits, where };
+  const off = new OfflineAudioContext(2, 1, 48000), twice = go => go().catch(() => new Promise(r => setTimeout(r, 1000)).then(go)), get = f => fetch(dir + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r }), buf = f => twice(() => get(f + '.mp3').then(r => r.arrayBuffer())).then(b => off.decodeAudioData(b));
+  const [flat, round, air, bits, where] = await Promise.all([buf('flat'), buf('round'), buf('air'), buf('bits'), twice(() => get('bits.json').then(r => r.json()))]); return { flat, round, air, bits, where };
 }
 /** Plays into any audio context, also into one that only counts (listen.mjs). Every time is a second of that context's clock. */
 export class Desk {
