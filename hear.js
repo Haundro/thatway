@@ -7,7 +7,7 @@ export const fadeIn = n => Float32Array.from({ length: n }, (_, i) => Math.sin(i
 export function starts(began, every, a, b) { const out = []; for (let k = Math.max(0, Math.ceil((a - began) / every - 1e-9)); began + k * every < b - 1e-9; k++) out.push([k, began + k * every]); return out }
 /** How far to the side (-1 left, 1 right) and how loud (0 to 1) something at (x, z) is for a visitor who looks along yaw. */
 export function place(v, x, z) { const dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz); return { side: d < 0.3 ? 0 : clamp((dx * Math.cos(v.yaw || 0) - dz * Math.sin(v.yaw || 0)) / d, -1, 1) * 0.8, near: d < 4 ? 1 : Math.max(0.12, 4 / d) } }
-/** What is heard between two looks at the town. A look: {t, going, mode, v: {x, z, yaw}, houses: [{t0, x}], people: [{name, x, z, hop}], placed, glides}. The second one is told where the last foot was put down (trod) and which it was (foot). */
+/** What is heard between two looks at the town. A look: {t, going, mode, v: {x, z, yaw}, houses: [{t0, x}], people: [{name, x, z, hop}], placed, glides, turn, spin (how far the page is turned in the hand, how fast it swings back)}. The second one is told where the last foot was put down (trod) and which it was (foot). */
 export function heard(was, is) {
   const out = [], say = (name, k = {}) => out.push({ name, side: 0, gain: 1, rate: 1, wait: 0, ...k }), ar = is.mode === 'ar', small = ar ? 1.35 : 1, soft = ar ? 0.6 : 1; is.trod = { x: is.v.x, z: is.v.z }; is.foot = was?.foot || 1; if (!was || was.mode !== is.mode) return out;
   const pass = s => was.t < s && is.t >= s, back = s => was.t >= s && is.t < s, order = [...is.houses].sort((a, b) => a.t0 - b.t0);
@@ -16,6 +16,7 @@ export function heard(was, is) {
     if (pass(FALL)) say('page_fall', { gain: ar ? 0.3 : 1, rate: small }); if (pass(OPEN)) say('open', { gain: ar ? 0.5 : 1 });
   } else if (is.t < was.t) { order.forEach((h, i) => { if (i % 2 === 0 && back(h.t0 + 0.2)) say('flip', { side: ar ? 0 : place(is.v, h.x, 0).side, gain: soft * 0.7, rate: small * (1 + 0.02 * i) }) }); if (is.t <= 0) say('tap', { gain: soft, rate: 0.9 * small }) }
   for (const p of is.people) { const q = was.people.find(o => o.name === p.name); if (q && p.hop > q.hop) { const s = place(is.v, p.x, p.z); say('jump_small', { side: ar ? 0 : s.side, gain: soft * (ar ? 1 : s.near), rate: small * (1 + 0.12 * Math.sin(p.name.length * 7 + p.name.charCodeAt(0))) }) } }
+  const held = Math.abs(is.turn || 0), had = Math.abs(was.turn || 0); if (held >= 0.15 && had < 0.15) say('flip', { gain: 0.8 }); if (is.spin && !was.spin && had >= 0.15) say('flip', { gain: 0.6, rate: 0.9 });          // the page in your hand
   if (ar) { if (is.placed && !was.placed) { say('flip'); say('tap', { wait: 0.3, gain: 0.6 }) } return out }
   const jump = Math.hypot(is.v.x - was.v.x, is.v.z - was.v.z) > 1.2, last = was.trod || was.v; if (jump) { if (is.t > 0) say('land') } else if (!is.glides) { if (Math.hypot(is.v.x - last.x, is.v.z - last.z) < STEP) is.trod = last; else { is.foot = -is.foot; say('step', { side: 0.12 * is.foot, rate: is.foot > 0 ? 1 : 0.92 }) } }          // from where the last foot stood, so a head that only sways makes no steps
   return out;

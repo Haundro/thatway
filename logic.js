@@ -48,20 +48,24 @@ export function arc(p, d, height, v = 7.2, g = 9.8) {
 /* ---- on the page */
 export const onLine = (p, dx) => ({ x: clamp(p.x + dx, LINE.x0, LINE.x1), z: p.z });
 export const atSign = (x, sign) => Math.abs(x - sign) < 1.5;
-/** People on the line walk left and right. When two meet, one of them jumps over the other (and over whoever stands right behind): it is a good system. */
+/** How far the wall behind x has come forward: whoever stands flat in front of it (half as wide as r) is pushed, not swallowed. H: the houses, with their depth and the ground they stand on; room: for sills and door frames. */
+export function pushed(x, r, H, room = 0.45) { let z = 0; for (const { deep, solid: s } of H) if (s && s.z1 !== undefined && x > s.x0 - r && x < s.x1 + r) z = Math.max(z, (s.z1 + room) * clamp((deep - THIN) / (1 - THIN), 0, 1.1)); return z }
+/** The part of the line somebody walks on: four metres either side of his place in the round town, so that nobody has to fly there when the town turns round. x: where he starts. */
+export const stretch = (home, x = home, far = 4, end = 20.2) => ({ x0: Math.max(-end, Math.min(home - far, x)), x1: Math.min(end, Math.max(home + far, x)) });
+/** People on the line walk left and right (between x0 and x1, or on a stretch of their own: p.x0, p.x1). When two meet, one of them jumps over the other (and over whoever stands right behind): it is a good system. */
 export function stroll(P, dt, x0, x1) {
   const at = q => q.air ? q.air.to : q.x;
   for (const p of P) { p.y ??= 0; const a = p.air; if (!a) continue; a.t = Math.min(1, a.t + dt / a.secs); p.x = a.from + (a.to - a.from) * a.t; p.y = a.high * 4 * a.t * (1 - a.t); if (a.t >= 1) { p.y = 0; p.air = null } }
   for (const p of P) {
-    if (p.air || p.stand) continue; if (p.wait > 0) { p.wait -= dt; continue }
+    if (p.air || p.stand) continue; if (p.wait > 0) { p.wait -= dt; continue } const a = p.x0 ?? x0, b = p.x1 ?? x1;
     const gap = q => (at(q) - p.x) * p.dir - p.r - q.r, seen = P.filter(q => q !== p && (at(q) - p.x) * p.dir > 0).sort((a, b) => gap(a) - gap(b)), q = seen[0];
     if (q && gap(q) < 0.42 && !q.air && (q.stand || q.dir !== p.dir)) {
       let to = p.x, high = 0; const over = []; for (const o of seen) { if (over.length && Math.abs(at(o) - to) >= p.r + o.r + 0.5) break; to = at(o) + p.dir * (p.r + o.r + 0.55); high = Math.max(high, o.h); over.push(o) }
-      if (to < x0 || to > x1) { p.dir = -p.dir; p.wait = 0.15; continue }
+      if (to < a || to > b) { p.dir = -p.dir; p.wait = 0.15; continue }
       const secs = 0.7 + 0.1 * Math.abs(to - p.x); p.air = { t: 0, from: p.x, to, high: high * 1.45 + 0.25, secs }; for (const o of over) o.wait = secs; continue;
     }
     if (q && gap(q) < 0.45 && (q.air || q.dir === p.dir)) continue;
-    p.x += p.dir * p.v * dt; if (p.x < x0 || p.x > x1) { p.x = clamp(p.x, x0, x1); p.dir = -p.dir }
+    p.x += p.dir * p.v * dt; if (p.x < a || p.x > b) { p.x = clamp(p.x, a, b); p.dir = -p.dir }
   }
 }
 
@@ -80,8 +84,8 @@ export function turned(k, x, pitch) {
   k = clamp(k, -1, 1); const a = k * EDGE, u = smooth(Math.abs(k)), far = LINE.z + (BACK - LINE.z) * u, y = 1.6 + 1.1 * u, high = (1.6 + LINE.z * Math.tan(pitch)) * (1 - u) + 4.3 * u;
   return { x: x * (1 - u) + Math.sin(a) * far, y, z: Math.cos(a) * far, yaw: a, pitch: Math.atan2(high - y, far), lens: 1 - 0.58 * u };
 }
-/** Nobody holds it any more: it swings back to you. */
-export const letGo = (k, dt) => { k *= Math.exp(-6 * dt); return Math.abs(k) < 0.004 ? 0 : k };
+/** Nobody holds it any more: it swings back to you, slowly at first, and is still again within a second. k: how far it is turned; v: how fast it turns. (A spring that never swings over, solved exactly: the same at every number of pictures a second.) */
+export const letGo = (k, v, dt, w = 9) => { const b = v + w * k, e = Math.exp(-w * dt), to = (k + b * dt) * e, speed = (b - w * (k + b * dt)) * e; return Math.abs(to) < 0.0015 && Math.abs(speed) < 0.05 ? { k: 0, v: 0 } : { k: to, v: speed } };
 /** The meter (?speed): pictures a second, from the last gaps between two pictures in milliseconds. now: the usual gap; low: the longest. */
 export const speed = gaps => { if (!gaps.length) return { now: 0, low: 0 }; const s = [...gaps].sort((a, b) => a - b); return { now: 1000 / s[s.length >> 1], low: 1000 / s.at(-1) } };
 

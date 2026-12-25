@@ -159,12 +159,13 @@ function sky(p, d) {   // the drawn sun leaves the page and goes where the light
 /* ------------------------------------------------------------ the people */
 const WALKS = { hobb: [[-6.6, 3.0], [-3.4, 4.4]], mayor: [[-1.3, 2.6], [1.0, 2.0]], gran: [[13.6, 2.3], [10.4, 3.0]], kid1: [[4.9, 4.9], [7.2, 3.6], [5.0, 2.4]], post: [[-14.0, 2.6], [-16.8, 3.4]], farmer: [[11.0, 5.0], [14.4, 5.4]], painter: [[16.8, 4.6], [18.8, 3.2]] };
 function crowd() {
+  houses.push(...pieces.filter(p => p.kind === 'house'));
   people.forEach((p, k) => {
-    const s = b => NODE[`${p.name}_${b}`], stay = p.name === 'pip'; Object.assign(p, { turner: s('turn'), body: s('body'), arms: [s('armR'), s('armL')], feet: [s('footR'), s('footL')], pupils: [s('pupilR'), s('pupilL')], lids: [s('lidR'), s('lidL')], z0: 0.16 + 0.03 * (k % 8), k, seed: k * 1.7, yaw: stay ? 0 : 1, eye: 0, wave: 0, hop: 0, step: 0, stand: stay, dir: k % 2 ? 1 : -1, v: 0.55 + 0.11 * (k % 4), wait: 0.3 * (k % 5), y: 0, rx: p.at[0], rz: p.at[1], way: 0, rest: 2 + k, blink: 1 + (k * 0.77) % 3, pace: 0 });
+    const s = b => NODE[`${p.name}_${b}`], stay = p.name === 'pip'; Object.assign(p, { turner: s('turn'), body: s('body'), arms: [s('armR'), s('armL')], feet: [s('footR'), s('footL')], pupils: [s('pupilR'), s('pupilL')], lids: [s('lidR'), s('lidL')], z0: 0.16 + 0.03 * (k % 8), k, seed: k * 1.7, yaw: stay ? 0 : 1, eye: 0, wave: 0, hop: 0, step: 0, stand: stay, dir: k % 2 ? 1 : -1, v: 0.55 + 0.11 * (k % 4), wait: 0.3 * (k % 5), y: 0, rx: p.at[0], rz: p.at[1], way: 0, rest: 2 + k, blink: 1 + (k * 0.77) % 3, pace: 0, ...L.stretch(p.at[0], p.x) });
     p.lay = p.lids.map((n, i) => { n.rotation.set(-p.lid * RAD, 0, (i ? -1 : 1) * 11 * RAD, 'ZYX'); return n.rotation.x }); p.arms.forEach(n => n.rotation.order = 'ZYX'); p.foot = p.feet.map(n => n.position.clone());
   });
 }
-const seen = { x: 0, z: 0, pace: 0 };          // where the visitor was, and how fast he goes: Pip keeps up with him
+const houses = [], seen = { x: 0, z: 0, pace: 0 };          // where the visitor was, and how fast he goes: Pip keeps up with him
 function live(dt, v) {     // v: the visitor in the town's own metres
   const gone = Math.hypot(v.x - seen.x, v.z - seen.z) / dt; seen.pace = mix(seen.pace, gone > 12 ? 0 : gone, Math.min(1, dt * 5)); seen.x = v.x; seen.z = v.z;
   if (t <= 0) L.stroll(people.filter(p => !stays(p)), dt, -20.2, 20.2);
@@ -185,8 +186,8 @@ function live(dt, v) {     // v: the visitor in the town's own metres
     else { p.yaw += clamp(L.wrap(aim - p.yaw), -6 * dt, 6 * dt); p.eye *= 0.9; p.near = 99; p.sees = false; const q = L.move({ x: p.rx, z: p.rz }, Math.sin(p.yaw) * speed * dt, Math.cos(p.yaw) * speed * dt, p.r * 0.8, solids); p.rx = q.x; p.rz = q.z }
     p.pace = mix(p.pace, t <= 0 ? (p.air || stand || p.wait > 0 ? 0 : p.v) : speed, Math.min(1, dt * 10)); p.step += dt * (5 + 2.2 * p.pace) * Math.min(1, p.pace * 3);
     if (round && p.near < 3.4 && p.wave <= -6) p.wave = 1.7; if (knows && t <= 0 && p.wave <= -3.4 - (pip ? 0 : 0.6 + p.k * 0.83 % 2)) { p.wave = 1.7; p.hop = 1 } if (p.hop > 0) p.hop = Math.max(0, p.hop - dt / 0.55); if (p.wave > -6) p.wave -= dt;
-    const w = Math.min(1, p.pace * 2.2), sn = Math.sin(p.step), cs = Math.cos(p.step), h = p.hop > 0 ? 4 * p.hop * (1 - p.hop) : 0, fly = p.air ? 1 : 0, br = 1 + 0.012 * Math.sin(now * 2.1 + p.seed), sq = 1 + 0.10 * h + (p.air ? 0.10 * Math.sin(p.air.t * Math.PI) : 0), n = p.node;
-    n.position.set(mix(p.x, p.rx, out), p.y + 0.55 * h + 0.55 * 4 * out * (1 - out) + (round ? L.ground(height, p.rx, p.rz) : 0), mix(p.z0, p.rz, out)); n.scale.z = d; p.turner.rotation.y = p.yaw; p.turner.scale.set(1 / Math.sqrt(sq * br), sq * br, 1 / Math.sqrt(sq * br));
+    const w = Math.min(1, p.pace * 2.2), sn = Math.sin(p.step), cs = Math.cos(p.step), h = p.hop > 0 ? 4 * p.hop * (1 - p.hop) : 0, fly = p.air ? 1 : 0, br = 1 + 0.012 * Math.sin(now * 2.1 + p.seed), sq = 1 + 0.10 * h + (p.air ? 0.10 * Math.sin(p.air.t * Math.PI) : 0), n = p.node, wall = t > 0 && out < 1 && !knows ? L.pushed(p.x, p.r, houses) : 0;          // wall: the house behind him comes forward and takes him along
+    n.position.set(mix(p.x, p.rx, out), p.y + 0.55 * h + 0.55 * 4 * out * (1 - out) + (round ? L.ground(height, p.rx, p.rz) : 0), mix(p.z0 + wall, p.rz, out)); n.scale.z = d; p.turner.rotation.y = p.yaw; p.turner.scale.set(1 / Math.sqrt(sq * br), sq * br, 1 / Math.sqrt(sq * br));
     p.body.position.y = 0.035 * w * Math.abs(cs); p.body.rotation.z = 0.045 * w * sn; const wv = clamp(Math.min(p.wave * 4, (1.7 - p.wave) * 5), 0, 1), there = knows && pip && t <= 0 ? clamp(Math.min((-0.2 - p.wave) * 4, (p.wave + 3.2) * 5), 0, 1) : 0;          // there: his other arm says that way
     p.arms.forEach((a, i) => { const sd = i ? 1 : -1, has = i && p.holds ? 0.12 : 1; a.rotation.set(0.55 * w * sn * sd * has, 0, sd * (0.05 + 0.9 * has * Math.max(h, fly) + (i ? 0 : 1) * wv * (2.25 + 0.32 * Math.sin(now * 11)) + (i ? 1 : 0) * there * (1.5 + 0.12 * Math.sin(now * 7)))) });
     p.feet.forEach((f, i) => { const q = i ? 1 : -1, c = p.foot[i]; f.position.set(c.x, c.y + 0.10 * w * Math.max(0, cs * q), c.z + 0.13 * w * sn * q - 0.12 * fly) });
@@ -195,7 +196,7 @@ function live(dt, v) {     // v: the visitor in the town's own metres
 }
 
 /* ------------------------------------------------------------ the visitor */
-const V = { x: START, z: L.LINE.z, y: 0, yaw: 0, pitch: 0.07, vx: 0, vz: 0, glide: null, turn: 0 }, keys = {}, stick = { x: 0, y: 0 }, drag = { id: null, x: 0, y: 0, far: 0 };
+const V = { x: START, z: L.LINE.z, y: 0, yaw: 0, pitch: 0.07, vx: 0, vz: 0, glide: null, turn: 0, spin: 0 }, keys = {}, stick = { x: 0, y: 0 }, drag = { id: null, x: 0, y: 0, far: 0 };
 const free = (x, z) => x > -72 && x < 88 && z > -42 && z < 128 && L.ground(height, x, z) > -10.2, stands = () => t > 0.9 ? [...solids, ...people.filter(p => p.name !== 'pip').map(p => ({ x: p.rx, z: p.rz, r: p.r * 0.75 }))] : [];
 function walk(dt) {
   const k = (...n) => n.some(c => keys[c]) ? 1 : 0, turn = k('ArrowLeft') - k('ArrowRight');
@@ -212,7 +213,7 @@ function walk(dt) {
 const upright = () => camera.aspect < 1 ? 68 : 52;
 /** The page in your hand: while it is flat a drag turns it until you look along its edge. Let go and it swings back. */
 function inHand(dt) {
-  const was = V.turn; if (!was) return; if (drag.id === null || t > 0) V.turn = L.letGo(was, dt); const k = V.turn, q = L.turned(k, V.x, V.pitch); rig.position.x += q.x - V.x; rig.position.z += q.z - L.LINE.z; camera.position.y += q.y - EYE; camera.rotation.set(q.pitch, V.yaw + q.yaw, 0);
+  const was = V.turn; if (!was) return; if (drag.id === null || t > 0) ({ k: V.turn, v: V.spin } = L.letGo(was, V.spin, dt)); else V.spin = 0; const k = V.turn, q = L.turned(k, V.x, V.pitch); rig.position.x += q.x - V.x; rig.position.z += q.z - L.LINE.z; camera.position.y += q.y - EYE; camera.rotation.set(q.pitch, V.yaw + q.yaw, 0);
   camera.fov = upright() * q.lens; camera.updateProjectionMatrix(); const s = (1 - soft((t - 0.5) / 0.8)) * (1 - soft(Math.abs(k) / 0.2)); ledge.scale.z = Math.max(s, 1e-3); ledge.visible = t < 1.6 && s > 0.01;          // the line you stand on is not part of the page
 }
 let nudge = -4; const nope = () => { if (now - nudge > 0.9) nudge = now };          // who tries to go into the depth anywhere else sees the sign hop
@@ -288,8 +289,8 @@ function step(dt, frame) {
   const busy = going || people.some(p => p.pace > 0.05 || p.hop > 0); if (busy && (frames % (renderer.xr.isPresenting || touch ? 3 : 1) === 0 || STILL)) renderer.shadowMap.needsUpdate = true; frames++; if ((quiet += dt) > 7 && (told === 'round' || told === 'friend')) $('say').classList.add('off'); if (frames % 6 === 0) tell();
 }
 function draw() { renderer.info.reset(); renderer.render(scene, camera) }
-const houses = []; let ears = null;          // what the ears need to know; before the first press they are silent, and in a film they are not there
-const see = () => { if (!houses.length) for (const p of pieces) if (p.kind === 'house') houses.push(p); return { t, going, end, mode, placed: xr.placed, glides: !!V.glide, v: { x: V.x, z: V.z, yaw: mode === 'vr' ? Math.atan2(-camera.getWorldDirection(b_).x, -b_.z) : V.yaw }, houses: houses.map(p => ({ t0: p.t0, x: p.home.x })), people: people.map(p => ({ name: p.name, x: p.node.position.x, z: p.node.position.z, hop: p.hop })) } };
+let ears = null;          // what the ears need to know; before the first press they are silent, and in a film they are not there
+const see = () => { return { t, going, end, mode, placed: xr.placed, glides: !!V.glide, turn: V.turn, spin: V.spin, v: { x: V.x, z: V.z, yaw: mode === 'vr' ? Math.atan2(-camera.getWorldDirection(b_).x, -b_.z) : V.yaw }, houses: houses.map(p => ({ t0: p.t0, x: p.home.x })), people: people.map(p => ({ name: p.name, x: p.node.position.x, z: p.node.position.z, hop: p.hop })) } };
 /* ?speed: how many pictures a second this device really draws: beside the buttons, and in a headset on a small board in front of you. For whoever films it on a real one */
 const meter = ask.has('speed') && (() => {
   const gaps = [], el = document.createElement('div'), cv = document.createElement('canvas'), g = cv.getContext('2d'); el.id = 'speed'; $('hud').append(el); cv.width = 640; cv.height = 128; const map = new T.CanvasTexture(cv), board = new T.Mesh(new T.PlaneGeometry(0.40, 0.08), new T.MeshBasicMaterial({ map, transparent: true, depthTest: false, toneMapped: false, fog: false })); board.position.set(0, -0.36, -1); board.renderOrder = 50; board.visible = false; camera.add(board); let next = 0;
